@@ -1,17 +1,20 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { api } from "../../api.ts";
-import { ago, when } from "../../format.ts";
+import { ago, when, type Tone } from "../../format.ts";
 import { useHub } from "../../hub.tsx";
 import type { ConsoleModule } from "../../registry.ts";
 import type { Card } from "../../types.ts";
 import { Banner, Empty, PageHead, Panel, Pill, useAction } from "../../ui.tsx";
 
-const STATES = {
+// 中台卡片的四种状态（protocol/schema.json）。done：回答后，接着处理的那一轮也做完了。
+const STATES: Record<string, { label: string; tone: Tone }> = {
   open: { label: "待处理", tone: "warn" },
   decided: { label: "已回答", tone: "info" },
+  done: { label: "已完成", tone: "ok" },
   closed: { label: "已结案", tone: "dim" },
-} as const;
+};
+const cardState = (state: string) => STATES[state] ?? { label: state, tone: "dim" as Tone };
 
 function answerText(card: Card) {
   if (card.answer) return card.answer;
@@ -26,7 +29,7 @@ function Actions({ card }: { card: Card }) {
   const [mode, setMode] = useState<"none" | "text" | "resolve">("none");
   const [words, setWords] = useState("");
   const canAnswer = card.kind === "ask" && card.state === "open";
-  const canResolve = card.state !== "closed";
+  const canResolve = card.state === "open" || card.state === "decided";
 
   async function send(path: string, body: unknown) {
     if (await action.run(() => api.post(path, body))) {
@@ -110,7 +113,7 @@ function Actions({ card }: { card: Card }) {
 }
 
 function CardView({ card, highlight }: { card: Card; highlight: boolean }) {
-  const look = STATES[card.state];
+  const look = cardState(card.state);
   const answer = answerText(card);
   return (
     <article id={`card-${card.id}`} className={`card card-${card.state}${highlight ? " card-highlight" : ""}`}>

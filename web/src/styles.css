@@ -890,6 +890,10 @@ textarea {
 .card-decided {
   border-left-color: var(--info);
 }
+.card-done {
+  border-left-color: var(--ok);
+  opacity: 0.78;
+}
 .card-closed {
   opacity: 0.78;
 }

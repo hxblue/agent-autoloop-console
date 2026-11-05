@@ -17,7 +17,7 @@ export type Card = {
   id: number;
   version: number;
   kind: "ask" | "notice";
-  state: "open" | "decided" | "closed";
+  state: "open" | "decided" | "done" | "closed";
   title: string;
   text: string;
   options: string[];

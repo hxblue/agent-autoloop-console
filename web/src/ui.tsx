@@ -1,5 +1,27 @@
 // 各页面共用的小部件。
-import { useState, type ReactNode } from "react";
+import { Component, useState, type ReactNode } from "react";
+
+/** 一个页面出错时只让这一页显示错误，菜单和别的页面照常能用。 */
+export class PageBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
+  state = { error: null as Error | null };
+  static getDerivedStateFromError(error: Error) {
+    return { error };
+  }
+  componentDidCatch(error: Error) {
+    console.error(error);
+  }
+  render() {
+    if (!this.state.error) return this.props.children;
+    return (
+      <div className="page">
+        <Banner>
+          这个页面出错了：{this.state.error.message}
+          {"\n"}换到别的页面再回来会重新加载。请把这段话发给维护工作台的人。
+        </Banner>
+      </div>
+    );
+  }
+}
 import type { Tone } from "./format.ts";
 
 export function Dot({ tone, pulse = false, label }: { tone: Tone; pulse?: boolean; label?: string }) {

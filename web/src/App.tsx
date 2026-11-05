@@ -3,7 +3,7 @@ import { NavLink, Route, Routes } from "react-router-dom";
 import { ago } from "./format.ts";
 import { useHub } from "./hub.tsx";
 import { modules } from "./registry.ts";
-import { Banner, Dot } from "./ui.tsx";
+import { Banner, Dot, PageBoundary } from "./ui.tsx";
 
 function Connection() {
   const { state, error, feed, updatedAt } = useHub();
@@ -58,7 +58,11 @@ export function App() {
             <Route
               key={module.id}
               path={module.nested ? `${module.path.replace(/\/$/, "")}/*` : module.path}
-              element={<module.Page />}
+              element={
+                <PageBoundary key={module.id}>
+                  <module.Page />
+                </PageBoundary>
+              }
             />
           ))}
           <Route path="*" element={<p className="empty">没有这个页面。</p>} />
