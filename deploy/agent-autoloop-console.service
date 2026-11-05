@@ -1,0 +1,14 @@
+[Unit]
+Description=Agent 中台工作台
+After=agent-autoloop.service
+
+[Service]
+Environment=AGENT_AUTOLOOP_HOME=/home/hxblue/.agent-autoloop
+WorkingDirectory=/home/hxblue/code/agent-autoloop-console
+# 升级 Node 后要改这里的版本号
+ExecStart=/home/hxblue/.nvm/versions/node/v24.22.2/bin/node server/main.ts
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=default.target
