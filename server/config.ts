@@ -10,12 +10,28 @@ export type Settings = {
   hubUrl: string;
   /** 本人的密钥，只留在后端 */
   ownerKey: string;
+  /** 来源 dsh 的密钥，只用来发派任务的事件；没配置就不能派任务 */
+  dispatchKey?: string;
   /** 工作台监听的地址和端口 */
   host: string;
   port: number;
   /** 构建好的前端 */
   webDir: string;
 };
+
+/** dispatch.json 是 { "key": "..." }。文件不存在是正常的（还没开通派任务），其他错误照常抛出。 */
+function readDispatchKey(file: string) {
+  let text: string;
+  try {
+    text = readFileSync(file, "utf8");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+    throw error;
+  }
+  const key = JSON.parse(text)?.key;
+  if (typeof key !== "string" || !key) throw new Error(`${file} 里没有 key`);
+  return key;
+}
 
 export function loadSettings(env = process.env): Settings {
   const home = path.resolve(env.AGENT_AUTOLOOP_HOME ?? path.join(homedir(), ".agent-autoloop"));
@@ -34,6 +50,7 @@ export function loadSettings(env = process.env): Settings {
     home,
     hubUrl: hubUrl.replace(/\/+$/, ""),
     ownerKey: config.owner,
+    dispatchKey: readDispatchKey(path.join(home, "dispatch.json")),
     // 只给本机用，不开放到局域网。
     host: "127.0.0.1",
     port,

@@ -142,3 +142,62 @@ test("接口：转发到中台并带上本人密钥，拦住不合规的请求",
   const escape = await fetch(`${base}/..%2f..%2fetc%2fpasswd`);
   assert.match(await escape.text(), /工作台/);
 });
+
+// 防的失败：派任务接口被用来发白名单之外的事件、拿本人密钥发事件，或者没配密钥时悄悄放行。
+test("接口：派任务只认白名单，用来源密钥发事件，没配密钥就拒绝", async (t) => {
+  const seen: { url: string; auth: string | null; method: string; body: any }[] = [];
+  const fakeFetch = (async (url: string, init: RequestInit = {}) => {
+    seen.push({
+      url,
+      auth: new Headers(init.headers).get("authorization"),
+      method: init.method ?? "GET",
+      body: init.body ? JSON.parse(String(init.body)) : null,
+    });
+    return Response.json({ event: 7, duplicate: false, routed: ["排查网站异常"] });
+  }) as typeof fetch;
+  const webDir = mkdtempSync(path.join(tmpdir(), "console-web-"));
+  writeFileSync(path.join(webDir, "index.html"), "<!doctype html><title>工作台</title>");
+
+  async function start(extra: Partial<Settings>) {
+    const settings: Settings = { home: "/nowhere", hubUrl: "http://hub", ownerKey: "owner-secret", host: "127.0.0.1", port: 0, webDir, ...extra };
+    const hub = createHub(settings, fakeFetch);
+    const server = createApp({ settings, hub, feed: new LogFeed(hub) });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    settings.port = (server.address() as AddressInfo).port;
+    t.after(() => server.close());
+    return `http://127.0.0.1:${settings.port}`;
+  }
+  const post = (base: string, body: unknown, headers: Record<string, string> = { "x-console": "1" }) =>
+    fetch(`${base}/api/dispatch`, { method: "POST", headers: { ...headers, "content-type": "application/json" }, body: JSON.stringify(body) });
+
+  const base = await start({ dispatchKey: "dispatch-secret" });
+
+  assert.equal((await post(base, { task: "investigate.website" }, {})).status, 403);
+  assert.equal(seen.length, 0);
+
+  const unknown = await post(base, { task: "drop.database" });
+  assert.equal(unknown.status, 400);
+  assert.equal(seen.length, 0);
+
+  const first = await post(base, { task: "investigate.website" });
+  assert.equal(first.status, 200);
+  assert.deepEqual(await first.json(), { event: 7, duplicate: false, routed: ["排查网站异常"] });
+  const sent = seen.at(-1)!;
+  assert.equal(sent.url, "http://hub/v1/events");
+  assert.equal(sent.method, "POST");
+  assert.equal(sent.auth, "Bearer dispatch-secret");
+  assert.equal(sent.body.type, "investigate.website");
+  assert.equal(sent.body.subject, "website");
+  assert.match(sent.body.id, /^dsh:/);
+
+  await post(base, { task: "investigate.picture" });
+  assert.equal(seen.at(-1)!.body.subject, "picture");
+  await post(base, { task: "investigate.website" });
+  assert.notEqual(seen.at(-1)!.body.id, sent.body.id);
+
+  const before = seen.length;
+  const unconfigured = await start({});
+  const refused = await post(unconfigured, { task: "investigate.website" });
+  assert.equal(refused.status, 503);
+  assert.equal(seen.length, before);
+});

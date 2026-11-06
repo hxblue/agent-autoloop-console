@@ -11,15 +11,16 @@ export class HubError extends Error {
 
 export type Hub = ReturnType<typeof createHub>;
 
-export function createHub(settings: Pick<Settings, "hubUrl" | "ownerKey">, fetchImpl: typeof fetch = fetch) {
+export function createHub(settings: Pick<Settings, "hubUrl" | "ownerKey" | "dispatchKey">, fetchImpl: typeof fetch = fetch) {
   const headers = { authorization: `Bearer ${settings.ownerKey}` };
 
-  async function call(method: string, path: string, body?: unknown, signal?: AbortSignal) {
+  async function call(method: string, path: string, body?: unknown, signal?: AbortSignal, key = settings.ownerKey) {
     let response: Response;
     try {
+      const auth = { authorization: `Bearer ${key}` };
       response = await fetchImpl(settings.hubUrl + path, {
         method,
-        headers: body === undefined ? headers : { ...headers, "content-type": "application/json" },
+        headers: body === undefined ? auth : { ...auth, "content-type": "application/json" },
         body: body === undefined ? undefined : JSON.stringify(body),
         signal: signal ?? AbortSignal.timeout(15_000),
       });
@@ -44,6 +45,11 @@ export function createHub(settings: Pick<Settings, "hubUrl" | "ownerKey">, fetch
     cancel: (id: number) => call("POST", `/v1/runs/${id}/cancel`, {}),
     answer: (id: number, body: { choice?: number; text?: string }) => call("POST", `/v1/cards/${id}/answer`, body),
     resolve: (id: number, reason: string) => call("POST", `/v1/cards/${id}/resolve`, { reason }),
+    /** 以来源 dsh 的名义发一条事件。本人密钥不能发事件，所以这里单独用来源密钥。 */
+    emit: (event: { id: string; type: string; subject: string }) => {
+      if (!settings.dispatchKey) throw new HubError(503, "还没开通派任务：缺少 dsh 来源的密钥");
+      return call("POST", "/v1/events", event, undefined, settings.dispatchKey);
+    },
     /** 原始日志流（SSE），由 feed.ts 读取 */
     stream: (after: number, signal: AbortSignal) =>
       fetchImpl(`${settings.hubUrl}/v1/stream?after=${after}`, { headers, signal }),

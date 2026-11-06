@@ -1,5 +1,6 @@
 // 工作台的接口列表。加功能就在 routes 里加一行：方法、路径、处理函数。
 // 处理函数返回的值会作为 JSON 回给网页；要自己写响应（比如 SSE）就返回 undefined。
+import { randomUUID } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Settings } from "./config.ts";
 import type { LogFeed } from "./feed.ts";
@@ -44,6 +45,12 @@ export async function readJson(request: IncomingMessage) {
     throw new InputError("不是 JSON");
   }
 }
+
+/** 能派的任务，写死在这里。事件的 subject 会进 Agent 的提示词，所以只能是这里列的标识符。 */
+export const DISPATCH_TASKS: Record<string, string> = {
+  "investigate.website": "website",
+  "investigate.picture": "picture",
+};
 
 function id(value: string) {
   if (!POSITIVE_ID.test(value)) throw new InputError("编号不正确");
@@ -132,6 +139,16 @@ export const routes: Route[] = [
     method: "POST",
     path: /^\/api\/cards\/([^/]+)\/resolve$/,
     handle: async ({ hub, params, body }) => hub.resolve(id(params[0]), resolveReason(await body())),
+  },
+  {
+    method: "POST",
+    path: /^\/api\/dispatch$/,
+    handle: async ({ hub, body }) => {
+      const task = (await body())?.task;
+      if (typeof task !== "string" || !Object.hasOwn(DISPATCH_TASKS, task)) throw new InputError("这个任务不在可派的任务里");
+      // 每次派都是新事件：同一个 id 中台只记一次，重复点击要各自成事。
+      return hub.emit({ id: `dsh:${randomUUID()}`, type: task, subject: DISPATCH_TASKS[task] });
+    },
   },
   {
     method: "GET",
