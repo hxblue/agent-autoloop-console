@@ -366,6 +366,24 @@ textarea {
   }
 }
 
+/* 嵌在 DSH 右侧边栏里时只有三四百像素宽：把外框和统计格再压紧一档。 */
+@media (max-width: 480px) {
+  .rail {
+    gap: 10px;
+    padding: 10px 10px 8px;
+  }
+  .brand-sub {
+    display: none;
+  }
+  .nav-item {
+    padding: 6px 8px;
+    gap: 8px;
+  }
+  .stage {
+    padding: 14px 10px 40px;
+  }
+}
+
 /* ---------- 文本 ---------- */
 
 .mono {
@@ -685,6 +703,20 @@ textarea {
     border-left: 0;
   }
   .stat:nth-child(n + 3) {
+    border-top: 1px solid var(--line);
+  }
+}
+
+/* 嵌在 DSH 右侧边栏时统计格单列排列；放在 900px 规则之后才能盖过它。 */
+@media (max-width: 480px) {
+  .stats {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .stat,
+  .stat:nth-child(3) {
+    border-left: 0;
+  }
+  .stat:nth-child(n + 2) {
     border-top: 1px solid var(--line);
   }
 }
