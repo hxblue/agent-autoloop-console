@@ -1,9 +1,43 @@
 // 外框：左边菜单，右边当前页面。菜单和路由都来自 registry.ts 扫描到的模块。
+import { useEffect, useState } from "react";
 import { NavLink, Route, Routes } from "react-router-dom";
 import { ago } from "./format.ts";
 import { useHub } from "./hub.tsx";
 import { modules } from "./registry.ts";
 import { Banner, Dot, PageBoundary } from "./ui.tsx";
+
+// 主题：默认深色（原版），可切浅色，选择存 localStorage。
+function useTheme() {
+  const [theme, setTheme] = useState<"dark" | "light">(() => {
+    try {
+      return localStorage.getItem("console-theme") === "light" ? "light" : "dark";
+    } catch {
+      return "dark";
+    }
+  });
+  useEffect(() => {
+    if (theme === "light") {
+      document.documentElement.setAttribute("data-theme", "light");
+    } else {
+      document.documentElement.removeAttribute("data-theme");
+    }
+    try {
+      localStorage.setItem("console-theme", theme);
+    } catch {
+      /* 私密窗口等场景下不可写就放弃 */
+    }
+  }, [theme]);
+  return { theme, toggle: () => setTheme((t) => (t === "light" ? "dark" : "light")) };
+}
+
+function ThemeToggle() {
+  const { theme, toggle } = useTheme();
+  return (
+    <button type="button" className="theme-toggle" onClick={toggle} title="切换浅色/深色">
+      {theme === "light" ? "◐ 深色" : "◑ 浅色"}
+    </button>
+  );
+}
 
 function Connection() {
   const { state, error, feed, updatedAt } = useHub();
@@ -49,6 +83,9 @@ export function App() {
             );
           })}
         </nav>
+        <div style={{ padding: "0 10px" }}>
+          <ThemeToggle />
+        </div>
         <Connection />
       </aside>
       <main className="stage">

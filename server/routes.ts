@@ -1,6 +1,8 @@
 // 工作台的接口列表。加功能就在 routes 里加一行：方法、路径、处理函数。
 // 处理函数返回的值会作为 JSON 回给网页；要自己写响应（比如 SSE）就返回 undefined。
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Settings } from "./config.ts";
 import type { LogFeed } from "./feed.ts";
@@ -148,6 +150,26 @@ export const routes: Route[] = [
       if (typeof task !== "string" || !Object.hasOwn(DISPATCH_TASKS, task)) throw new InputError("这个任务不在可派的任务里");
       // 每次派都是新事件：同一个 id 中台只记一次，重复点击要各自成事。
       return hub.emit({ id: `dsh:${randomUUID()}`, type: task, subject: DISPATCH_TASKS[task] });
+    },
+  },
+  {
+    method: "GET",
+    path: /^\/api\/rules$/,
+    handle: ({ settings }) => {
+      // 直接读中台的 rules.json：规则与执行体配置没有密钥，可视化配置用。
+      const file = path.join(settings.home, "rules.json");
+      let parsed: any;
+      try {
+        parsed = JSON.parse(readFileSync(file, "utf8"));
+      } catch (error) {
+        throw new HubError(502, `读不到 rules.json：${(error as Error).message}`);
+      }
+      return {
+        rules: parsed.rules ?? [],
+        agents: parsed.agents ?? {},
+        sources: parsed.sources ?? {},
+        channels: parsed.channels ?? {},
+      };
     },
   },
   {

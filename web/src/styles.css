@@ -23,6 +23,28 @@
   color-scheme: dark;
 }
 
+/* 浅色主题：同一套 token，亮底深字。琥珀色压深保证对比，状态色同向压深。 */
+:root[data-theme="light"] {
+  --bg: #f5f2ec;
+  --bg-2: #efeae1;
+  --panel: #fbf9f4;
+  --panel-2: #f0ebE2;
+  --line: #ddd5c6;
+  --line-2: #c8beab;
+  --ink: #2b2419;
+  --ink-2: #5c5240;
+  --ink-3: #8a7d68;
+  --amber: #b96e08;
+  --amber-dim: #b96e081f;
+  --ok: #2e7d43;
+  --ok-dim: #2e7d431f;
+  --bad: #c03a28;
+  --bad-dim: #c03a2821;
+  --info: #2a6f9e;
+  --info-dim: #2a6f9e1c;
+  color-scheme: light;
+}
+
 * {
   box-sizing: border-box;
 }
@@ -1073,4 +1095,69 @@ textarea {
     animation: none !important;
     transition: none !important;
   }
+}
+
+/* ===== 浅色主题微调覆盖（深色硬编码的浅色适配） ===== */
+/* body 纹理：白纹在浅底无效，改浅棕细纹；光晕保留琥珀但更淡 */
+:root[data-theme="light"] body {
+  background:
+    radial-gradient(1200px 600px at 85% -10%, #b96e0810, transparent 60%),
+    repeating-linear-gradient(0deg, #2b241906 0 1px, transparent 1px 3px),
+    var(--bg);
+}
+
+/* 选中区：浅琥珀底配白字 */
+:root[data-theme="light"] ::selection {
+  background: var(--amber);
+  color: #fff;
+}
+
+/* 主按钮：浅琥珀底配白字更清晰；hover 略深 */
+:root[data-theme="light"] .btn-primary {
+  color: #fff;
+}
+:root[data-theme="light"] .btn-primary:hover:not(:disabled) {
+  background: #a05f06;
+}
+
+/* btn-tag / 危险边框 / 状态 pill 边框：把深色半透明黑换成浅底可读色 */
+:root[data-theme="light"] .btn-tag {
+  background: #2b241912;
+}
+:root[data-theme="light"] .btn-danger {
+  border-color: #c03a2866;
+}
+:root[data-theme="light"] .pill-ok { border-color: #2e7d4355; }
+:root[data-theme="light"] .pill-warn { border-color: #b96e0866; }
+:root[data-theme="light"] .pill-bad { border-color: #c03a2866; }
+:root[data-theme="light"] .pill-info { border-color: #2a6f9e55; }
+
+/* attention 横幅渐变：琥珀浅化 */
+:root[data-theme="light"] .attention {
+  border-color: #b96e0855;
+  background: linear-gradient(90deg, #b96e0818, #b96e0808 60%, transparent);
+}
+
+/* brand 光晕：浅底下减弱 */
+:root[data-theme="light"] .brand-mark {
+  box-shadow: 0 0 0 4px var(--amber-dim), 0 0 10px #b96e0866;
+}
+
+/* 主题切换按钮 */
+.theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius);
+  background: var(--panel-2);
+  color: var(--ink-2);
+  cursor: pointer;
+  font-size: 12px;
+  transition: border-color .15s, color .15s;
+}
+.theme-toggle:hover {
+  border-color: var(--amber);
+  color: var(--ink);
 }
