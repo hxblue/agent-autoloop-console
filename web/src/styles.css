@@ -992,6 +992,15 @@ textarea {
   margin-right: 6px;
 }
 
+.qa-failures {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 12em;
+  overflow-y: auto;
+  color: var(--ink-2);
+}
+
 .card-actions {
   display: flex;
   flex-direction: column;

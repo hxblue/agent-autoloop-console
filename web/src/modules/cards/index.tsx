@@ -148,6 +148,87 @@ function CardView({ card, highlight }: { card: Card; highlight: boolean }) {
   );
 }
 
+type QaResult = {
+  alerts: { ticket: string; pr: number; failures: { eventId: number; reasons: string[] }[] }[];
+  complete: boolean; pages: number; skipped: number; reason: string;
+};
+
+// 同票同 PR 连续被独立 QA 退回的提醒（GET /api/qa-rework）。只读展示，转派 Sol 在原子占用落地前禁用（观察单 wxp-t7mj）。
+function QaRework() {
+  const [result, setResult] = useState<QaResult | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [reload, setReload] = useState(0);
+  useEffect(() => {
+    let active = true;
+    let loading = false;
+    setResult(null);
+    setError(null);
+    const load = async () => {
+      if (loading) return;
+      loading = true;
+      try {
+        const data = await api.get<QaResult>("/api/qa-rework");
+        if (active) { setResult(data); setError(null); }
+      } catch (failure) {
+        if (active) { setResult(null); setError(failure instanceof Error ? failure.message : "未知错误"); }
+      } finally { loading = false; }
+    };
+    void load();
+    const timer = window.setInterval(() => { if (document.visibilityState === "visible") void load(); }, 60_000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [reload]);
+  return (
+    <Panel
+      title="QA 退回复核"
+      aside={
+        <button type="button" className="btn btn-ghost" onClick={() => setReload((n) => n + 1)}>
+          刷新
+        </button>
+      }
+    >
+      {error && <Banner>读取失败：{error}</Banner>}
+      {!result && !error && <Empty>正在核对 QA 运行记录…</Empty>}
+      {result && (
+        <>
+          <Banner tone="warn">{result.reason}</Banner>
+          {!result.complete && (
+            <Banner tone="warn">
+              历史扫描不完整：已检查 {result.pages} 页，{result.skipped} 条记录无法核验；以下提醒可能遗漏或已被较早运行中的通过记录重置。
+            </Banner>
+          )}
+          {result.alerts.length === 0 ? (
+            <Empty>本次扫描未发现可核验的重复退回。</Empty>
+          ) : (
+            <div className="cards">
+              {result.alerts.map((alert) => (
+                <article className="card card-open" key={`${alert.ticket}:${alert.pr}`}>
+                  <header className="card-head">
+                    <Pill tone="warn">退回 {alert.failures.length} 次</Pill>
+                    <span className="card-meta sub">连续 QA 未通过</span>
+                  </header>
+                  <h3 className="card-title">
+                    {alert.ticket} · PR #{alert.pr}
+                  </h3>
+                  <div className="qa-failures">
+                    {alert.failures.map((failure, i) => (
+                      <p className="sub" key={failure.eventId}>
+                        第 {i + 1} 次：{failure.reasons.join("；") || "回执未提供原因"}
+                      </p>
+                    ))}
+                  </div>
+                  <p className="card-outcome sub">
+                    <span className="label">转派 Sol</span>跨规则原子占用缺失，禁用中（观察单 wxp-t7mj）
+                  </p>
+                </article>
+              ))}
+            </div>
+          )}
+        </>
+      )}
+    </Panel>
+  );
+}
+
 function Cards() {
   const { state } = useHub();
   const { hash } = useLocation();
@@ -175,6 +256,7 @@ function Cards() {
           </div>
         )}
       </Panel>
+      <QaRework />
       <Panel title="最近处理过的" aside={<Link to="/log" className="muted">在日志里看全部 →</Link>}>
         {recent.length === 0 ? (
           <Empty>最近没有处理过的卡片。</Empty>
