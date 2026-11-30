@@ -1,6 +1,62 @@
 // 时间、金额、状态的显示方式。所有页面共用，改一处全站生效。
 const TIME_ZONE = "Asia/Shanghai";
 
+// 只翻译界面文字，筛选、匹配和接口仍使用原规则 ID。
+const RULE_NAMES: Record<string, string> = {
+  "wxp-bd-intake": "工单进场",
+  "wxp-dev": "Devin 开发",
+  "wxp-dev-claude": "Claude 开发",
+  "wxp-dev-zcode": "ZCode 开发",
+  "wxp-dev-codex-terra": "Codex Terra 开发",
+  "wxp-dev-codex-sol": "Codex Sol 开发",
+  "wxp-qa": "开发复核",
+  "wxp-qa-codex": "Codex 开发复核",
+  "wxp-merge": "合并收尾",
+  "wxp-rework": "退回复修",
+  "wxp-accept": "合并后终验",
+  "wxp-live-accept": "真机验收",
+  "wxp-live-soak": "真机持续运行检查",
+  "wxp-curate": "工单策展",
+  "wxp-pr-cleanup": "合并请求清理",
+  "wxp-wt-hygiene-watch": "工作树卫生巡检",
+  "wxp-wt-disposable-clean": "可清理工作树处理",
+  "wxp-wt-safe-clean": "安全工作树处理",
+  "wxp-wt-stale-clean": "过期工作树处理",
+  "wxp-wt-clean-verify": "工作树清理复核",
+  "wxp-wt-hygiene-surface-decision": "工作树清理决策",
+  "wxp-wt-hygiene-handle": "工作树卫生处理",
+  "wxp-plan-devin": "Devin 方案（历史）",
+  "wxp-plan-zcode": "ZCode 方案（历史）",
+  "wxp-plan-pi": "Pi 方案（历史）",
+  "wxp-plan-synth": "方案合成（历史）",
+};
+export const ruleName = (id: string) => RULE_NAMES[id] ?? id;
+
+const AGENT_NAMES: Record<string, string> = {
+  "claude": "Claude 总控",
+  "claude-dev": "Claude 开发",
+  "claude-qa": "Claude 复核",
+  "claude-accept": "Claude 终验",
+  "devin": "Devin 开发",
+  "devin-liveaccept": "Devin 真机验收",
+  "zcode": "ZCode 开发",
+  "zcode-qa": "ZCode 复核",
+  "zcode-merge": "ZCode 合并与返修",
+  "codex-terra": "Codex Terra 开发",
+  "codex-sol": "Codex Sol 开发",
+  "pi-1": "π 一号",
+  "pi-2": "π 二号",
+  "pi-3": "π 三号",
+  "pi-4": "π 四号",
+  "wxp-bd-intake-poll": "工单进场轮询",
+  "wxp-wt-hygiene-audit": "工作树卫生审计",
+  "wxp-wt-disposable-cleaner": "可清理工作树处理",
+  "wxp-wt-hygiene-claude": "工作树卫生处理",
+  "wxp-wt-safe-cleaner": "安全工作树处理",
+  "wxp-wt-stale-cleaner": "过期工作树处理",
+};
+export const agentName = (id: string, fallback = id) => AGENT_NAMES[id] ?? fallback;
+
 const clock = new Intl.DateTimeFormat("zh-CN", {
   timeZone: TIME_ZONE,
   month: "2-digit",

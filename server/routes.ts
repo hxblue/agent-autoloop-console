@@ -9,6 +9,7 @@ import type { LogFeed } from "./feed.ts";
 import { HubError, type Hub } from "./hub.ts";
 import { POSITIVE_ID } from "./security.ts";
 import { timeline } from "./timeline.ts";
+import { factsFromWhy, reviewAlerts, type ReviewFact } from "./qa-rework-draft.ts";
 
 export class InputError extends HubError {
   constructor(message: string) {
@@ -100,7 +101,47 @@ function streamLog({ request, response, feed }: Context) {
   return undefined;
 }
 
+export async function qaAlerts(hub: Hub) {
+  const facts: ReviewFact[] = [];
+  let before: number | undefined;
+  let hasMore = true;
+  let pages = 0;
+  let skipped = 0;
+  while (hasMore && pages < 5) {
+    const state = await hub.state(before);
+    if (!Array.isArray(state?.runs) || typeof state.hasMore !== "boolean" || state.runs.some((run: any) =>
+      !Number.isSafeInteger(run?.id) || run.id <= 0 || typeof run.rule !== "string" || typeof run.state !== "string" || typeof run.agent !== "string")) {
+      throw new HubError(502, "中台运行记录格式不完整");
+    }
+    pages++;
+    for (const run of state.runs) {
+      if (run.state !== "done" || !["wxp-qa", "wxp-qa-codex"].includes(run.rule)) continue;
+      try { facts.push(...factsFromWhy(run, await hub.why(run.id))); } catch { skipped++; }
+    }
+    hasMore = state.hasMore;
+    if (hasMore) {
+      if (!Number.isSafeInteger(state.nextBefore) || state.nextBefore <= 0 || (before !== undefined && state.nextBefore >= before) ||
+        !state.runs.some((run: any) => run.id === state.nextBefore)) {
+        throw new HubError(502, "中台分页游标不完整");
+      }
+      before = state.nextBefore;
+    }
+  }
+  return { alerts: reviewAlerts(facts), complete: !hasMore && skipped === 0, pages, skipped,
+    dispatchEnabled: false, reason: "中台未提供跨返修规则共享的原子占用，无法保证同工单同 PR 互斥，转派已禁用。" };
+}
+
 export const routes: Route[] = [
+  {
+    method: "GET",
+    path: /^\/api\/qa-rework$/,
+    handle: ({ hub }) => qaAlerts(hub),
+  },
+  {
+    method: "POST",
+    path: /^\/api\/qa-rework\/dispatch$/,
+    handle: () => { throw new HubError(503, "缺少跨规则原子互斥，不能转派 Sol"); },
+  },
   {
     method: "GET",
     path: /^\/api\/health$/,

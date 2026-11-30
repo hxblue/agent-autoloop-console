@@ -1,5 +1,7 @@
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { ago, count, cronText, money, runState, when } from "../../format.ts";
+import { api } from "../../api.ts";
+import { agentName, ago, count, cronText, money, ruleName, runState, when } from "../../format.ts";
 import { useHub } from "../../hub.tsx";
 import type { ConsoleModule } from "../../registry.ts";
 import type { HubState } from "../../types.ts";
@@ -66,7 +68,7 @@ function Lines({ state }: { state: HubState }) {
             return (
               <tr key={line.id}>
                 <td>
-                  <span className="strong">{line.name}</span>
+                  <span className="strong" title={line.name}>{ruleName(line.name)}</span>
                   {busy > 0 && <Pill tone="warn">进行中 {busy}</Pill>}
                 </td>
                 <td className="muted">
@@ -81,7 +83,7 @@ function Lines({ state }: { state: HubState }) {
                     </span>
                   )}
                 </td>
-                <td className="mono">{line.agent}</td>
+                <td title={line.agent}>{agentName(line.agent)}</td>
                 <td>
                   {last ? (
                     <Link to={`/runs/${last.id}`} className="run-link">
@@ -111,7 +113,7 @@ function Agents({ state }: { state: HubState }) {
           <li key={agent.id} className="list-row">
             <Dot tone={agent.online ? "ok" : "dim"} label={agent.online ? "在线" : "离线"} />
             <div className="list-main">
-              <div className="strong">{agent.name}</div>
+              <div className="strong">{agentName(agent.id, agent.name)}</div>
               <div className="sub mono">
                 {agent.id} · {agent.worker}
               </div>
@@ -172,13 +174,58 @@ function Attention({ state }: { state: HubState }) {
         <span className="strong">{oldest.title}</span>
         <span className="sub">
           {" "}
-          · {oldest.rule ?? "中台"} · {when(oldest.createdAt)}
+          · {oldest.rule ? ruleName(oldest.rule) : "中台"} · {when(oldest.createdAt)}
           {state.cards.length > 1 && ` · 还有 ${state.cards.length - 1} 张`}
         </span>
       </span>
       <span className="attention-go">去处理 →</span>
     </Link>
   );
+}
+
+type QaResult = {
+  alerts: { ticket: string; pr: number; failures: { eventId: number; reasons: string[] }[] }[];
+  complete: boolean; pages: number; skipped: number; reason: string;
+};
+
+function QaRework() {
+  const [result, setResult] = useState<QaResult | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [reload, setReload] = useState(0);
+  useEffect(() => {
+    let active = true;
+    let loading = false;
+    setResult(null);
+    setError(null);
+    const load = async () => {
+      if (loading) return;
+      loading = true;
+      try {
+        const data = await api.get<QaResult>("/api/qa-rework");
+        if (active) { setResult(data); setError(null); }
+      } catch (failure) {
+        if (active) { setResult(null); setError(failure instanceof Error ? failure.message : "未知错误"); }
+      } finally { loading = false; }
+    };
+    void load();
+    const timer = window.setInterval(() => { if (document.visibilityState === "visible") void load(); }, 60_000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [reload]);
+  return <Panel title="重复 QA 退回" aside={<button type="button" onClick={() => setReload((n) => n + 1)}>刷新</button>}>
+    {error && <p className="note warn">读取失败：{error}</p>}
+    {!result && !error && <p className="muted">正在核对 QA 运行记录…</p>}
+    {result && <>
+      <p className="note warn">{result.reason}</p>
+      {!result.complete && <p className="note warn">历史扫描不完整：已检查 {result.pages} 页，{result.skipped} 条记录无法核验；以下提醒可能遗漏或已被较早运行中的通过记录重置。</p>}
+      {!result.alerts.length && <p className="muted">本次扫描未发现可核验的重复退回。</p>}
+      {result.alerts.map((alert) => <div className="list-row" key={`${alert.ticket}:${alert.pr}`}>
+        <div className="list-main"><div className="strong">{alert.ticket} · PR #{alert.pr}</div>
+          {alert.failures.map((failure, i) => <div className="sub" key={failure.eventId}>第 {i + 1} 次：{failure.reasons.join("；") || "回执未提供原因"}</div>)}
+        </div>
+        <button type="button" disabled title={result.reason}>手动转给 Sol（不可用）</button>
+      </div>)}
+    </>}
+  </Panel>;
 }
 
 function Overview() {
@@ -189,6 +236,7 @@ function Overview() {
       <PageHead title="总览" sub={`中台时间 ${when(state.now)} · ${state.timezone}`} />
       <Attention state={state} />
       <Stats state={state} />
+      <QaRework />
       <div className="grid-main">
         <Lines state={state} />
         <div className="stack">

@@ -121,6 +121,13 @@ test("接口：转发到中台并带上本人密钥，拦住不合规的请求",
   assert.equal(state.status, 200);
   assert.deepEqual(seen.at(-1), { url: "http://hub/v1/state", auth: "Bearer secret", method: "GET" });
 
+  const beforeRework = seen.length;
+  const attempts = await Promise.all(Array.from({ length: 8 }, () => fetch(`${base}/api/qa-rework/dispatch`, {
+    method: "POST", headers: { "x-console": "1", "content-type": "application/json" }, body: JSON.stringify({ ticket: "test-1", pr: 42 }),
+  })));
+  assert.ok(attempts.every((response) => response.status === 503));
+  assert.equal(seen.length, beforeRework);
+
   const noHeader = await fetch(`${base}/api/runs/5/cancel`, { method: "POST" });
   assert.equal(noHeader.status, 403);
 

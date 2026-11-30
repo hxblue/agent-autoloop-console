@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { api } from "../../api.ts";
-import { ago, when, type Tone } from "../../format.ts";
+import { ago, ruleName, when, type Tone } from "../../format.ts";
 import { useHub } from "../../hub.tsx";
 import type { ConsoleModule } from "../../registry.ts";
 import type { Card } from "../../types.ts";
@@ -122,7 +122,7 @@ function CardView({ card, highlight }: { card: Card; highlight: boolean }) {
         <Pill tone={card.kind === "ask" ? "warn" : "info"}>{card.kind === "ask" ? "等你决定" : "要你留意"}</Pill>
         <Pill tone={look.tone}>{look.label}</Pill>
         <span className="card-meta sub">
-          {card.rule ?? "中台"} · <span title={when(card.createdAt)}>{ago(card.createdAt)}</span>
+          {card.rule ? ruleName(card.rule) : "中台"} · <span title={when(card.createdAt)}>{ago(card.createdAt)}</span>
         </span>
       </header>
       <h3 className="card-title">{card.title}</h3>

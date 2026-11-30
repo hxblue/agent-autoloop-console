@@ -1,0 +1,38 @@
+{
+  "status": "design-only-not-deployable",
+  "purpose": "同票同 PR 的两轮独立 QA 退回后由工作台人工选择返修",
+  "required_changes": [
+    "替换现行 wxp-route-rework 和 wxp-route-rework-overflow 的自动 Sol 分流；不得同时保留旧路由对同一回执的消费。切换前须处理已排队和运行中的旧返修。",
+    "从 Hub 已完成 QA run 的输出与唯一输入实现回执验证来源、单号、PR 和评审结论；按单号及 PR 累计独立实现轮次，重复回执和合并退回不计，可信通过清零。",
+    "第二次可信退回时用稳定周期标识创建一张 ask 卡，展示两次原因；重复投递不重复创建，后续退回不自动派 Sol。",
+    "仅在用户明确选择 Sol 后，重新核查卡片与 QA 结果未过期、原 PR 打开且分支存在，并通过调度端共享的原子占用机制确认该票及 PR 不存在已排队、已领取或运行中的返修；任何状态不明都拒绝派发。",
+    "Sol 在原 PR 分支修复，成功后发 ticket.impl-done-codex，交由独立 zcode-qa；Sol 修复后的可信 QA 失败直接回工作台，不再触发自动原返修或自动 Sol 返修。",
+    "明确占用的释放、失败恢复和幂等机制，并对旧队列、并发提交、进程中断以及 Hub 投递重试进行隔离集成测试。"
+  ],
+  "sol_independent_qa_candidate": {
+    "status": "review-only-do-not-load",
+    "repair_agent": "codex-sol",
+    "repair_output": { "source": "wxp-dev-receipt", "type": "ticket.impl-done-codex" },
+    "qa_rule_candidate": "wxp-qa-codex",
+    "qa_agent": "zcode-qa",
+    "qa_input": { "source": "wxp-dev-receipt", "type": "ticket.impl-done-codex" },
+    "qa_output": { "source": "wxp-qa-receipt", "types": ["ticket.review-passed", "ticket.review-failed"] },
+    "on_qa_failure": "回工作台等待人工处理，不自动返修；须先切断旧路由对此回执的消费。",
+    "review_before_activation": "核对实际 agent、来源授权、规则匹配、分支与 PR、旧队列清理和共享原子占用；本对象不是可加载规则。"
+  },
+  "atomic_design_candidate": {
+    "status": "design-only-not-implemented",
+    "authority": "必须由 Hub 在 commitLatest 的事务中统一执行身份校验、检查冲突、持久占用和入队；工作台的查询后发起请求不能替代该事务。",
+    "identity": "以可信绑定确定仓库、单号和 PR；同仓库中单号相同或 PR 相同均冲突，不能只以单号加 PR 的组合判断。缺少身份、绑定不唯一、历史任务无法判断时保守拒绝。",
+    "legacy": "切换时先拦截旧返修的所有入队和领取入口；在同一调度权威中核对既有 queued、claimed、unknown 和仍可能执行的外部进程。不能识别或证明结束的任务继续阻塞，不能凭取消 unknown 认定进程已停止。",
+    "ordering": "人工转派请求使用稳定请求 ID；在同一事务核对有效选择、当前 QA 周期和所有旧任务，写入占用与 Sol 队列。重复请求返回同一结果，不同请求及原返修入口共享同一冲突判断。",
+    "lifecycle": "排队、执行、重试、失联和重启期间保持占用；只有可信完成回执或可证明进程停止时释放。事务与事实日志一起恢复；响应丢失用请求 ID 查询，不靠超时自动释放。",
+    "qa": "Sol 的成功回执和独立 QA 入队在同一 Hub 事务中生效；QA 使用不同执行身份，失败返回人工处理，不被旧返修路由消费。PR 状态和分支变化需执行前重新核实，外部检查不是数据库事务的一部分。",
+    "rollout": "草案不能直接应用：需补齐协议与鉴权、可信身份绑定、旧队列迁移和恢复、端到端回执校验，以及在无真实工单的隔离环境执行并发和崩溃测试。"
+  },
+  "blockers": [
+    "现有 Hub API 没有覆盖所有返修入口的共享原子占用。现有 group/lane 只约束 claimed；unknown 会放行，queued 也可以同时存在。",
+    "现有事件的 subject 和 detail 不构成已验证的仓库、单号、PR 唯一绑定；历史任务及外部执行状态尚未完成可信核对，无法安全接管。",
+    "运行中的内核和线上规则不得改动；在该约束下无法部署或验证真实系统的跨规则互斥。工作台转派必须维持禁用。"
+  ]
+}

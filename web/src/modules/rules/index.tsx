@@ -2,7 +2,7 @@
 // 数据两条线：/api/rules 读配置文件（静态绑定）；useHub() 的中台状态给实时占用与暂停。
 import { useEffect, useState } from "react";
 import { api } from "../../api.ts";
-import { cronText } from "../../format.ts";
+import { agentName, cronText, ruleName } from "../../format.ts";
 import { useHub } from "../../hub.tsx";
 import type { ConsoleModule } from "../../registry.ts";
 import { Empty, PageHead, Panel, Pill } from "../../ui.tsx";
@@ -101,8 +101,8 @@ function Page() {
               return (
                 <tr key={key}>
                   <td>
-                    <span className="strong mono">{key}</span>
-                    {agent.name && <div className="sub">{agent.name}</div>}
+                    <span className="strong">{agentName(key, agent.name ?? key)}</span>
+                    <div className="sub mono">{key}</div>
                   </td>
                   <td className="muted">{agent.use ?? "—"}</td>
                   <td className="muted">{agent.model ?? "—"}</td>
@@ -112,7 +112,7 @@ function Page() {
                     {full && <Pill tone="warn">满</Pill>}
                     {busy === 0 && cap !== undefined && <span className="sub"> 空闲</span>}
                   </td>
-                  <td className="muted">{bound.length ? bound.join("、") : "—"}</td>
+                  <td className="muted">{bound.length ? bound.map(ruleName).join("、") : "—"}</td>
                 </tr>
               );
             })}
@@ -140,12 +140,12 @@ function Page() {
               return (
                 <tr key={rule.name}>
                   <td>
-                    <span className="strong">{rule.name}</span>
+                    <span className="strong" title={rule.name}>{ruleName(rule.name)}</span>
                     {line?.totals ? <div className="sub">累计 {line.totals.done} 轮</div> : null}
                   </td>
                   <td className="muted mono">{triggerOf(rule)}</td>
                   <td>
-                    <span className="mono">{rule.to ?? "—"}</span>
+                    <span title={rule.to}>{rule.to ? agentName(rule.to) : "—"}</span>
                     {dedicated && <Pill tone="ok">专机</Pill>}
                   </td>
                   <td className="muted">

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams, Route, Routes } from "react-router-dom";
 import { api } from "../../api.ts";
-import { ago, duration, runState, STOPPABLE, when } from "../../format.ts";
+import { agentName, ago, duration, ruleName, runState, STOPPABLE, when } from "../../format.ts";
 import { useHub } from "../../hub.tsx";
 import type { ConsoleModule } from "../../registry.ts";
 import type { HubState, Run } from "../../types.ts";
@@ -49,7 +49,7 @@ function RunList({ selected, list }: { selected: number | null; list: ReturnType
           <select value={rule} onChange={(event) => setRule(event.target.value)} aria-label="按任务线筛选">
             <option value="">全部任务线</option>
             {rules.map((name) => (
-              <option key={name}>{name}</option>
+              <option key={name} value={name}>{ruleName(name)}</option>
             ))}
           </select>
           <select value={state} onChange={(event) => setState(event.target.value)} aria-label="按状态筛选">
@@ -91,7 +91,7 @@ function RunList({ selected, list }: { selected: number | null; list: ReturnType
                       {run.id}
                     </Link>
                   </td>
-                  <td className="strong">{run.rule}</td>
+                  <td className="strong" title={run.rule}>{ruleName(run.rule)}</td>
                   <td>
                     <Pill tone={look.tone}>{run.stopping ? "正在停止" : look.label}</Pill>
                     {run.attempts > 0 && <span className="sub"> · 第 {run.attempts + 1} 次</span>}
@@ -149,7 +149,7 @@ function RunDetail({ run }: { run: Run }) {
   const look = runState(run.state);
   const stamp = `${run.state}|${run.finishedAt}|${run.attempts}|${run.stopping}`;
   async function cancel() {
-    if (!window.confirm(`停止第 ${run.id} 轮「${run.rule}」？`)) return;
+    if (!window.confirm(`停止第 ${run.id} 轮「${ruleName(run.rule)}」？`)) return;
     if (await stop.run(() => api.post(`/api/runs/${run.id}/cancel`))) await refresh();
   }
   return (
@@ -165,7 +165,7 @@ function RunDetail({ run }: { run: Run }) {
         )
       }
     >
-      <h3 className="detail-title">{run.rule}</h3>
+      <h3 className="detail-title" title={run.rule}>{ruleName(run.rule)}</h3>
       <dl className="facts">
         <dt>状态</dt>
         <dd>
@@ -173,7 +173,7 @@ function RunDetail({ run }: { run: Run }) {
           {run.attempts > 0 && <span className="sub"> 已重试 {run.attempts} 次</span>}
         </dd>
         <dt>交给</dt>
-        <dd className="mono">{run.agent}</dd>
+        <dd title={run.agent}>{agentName(run.agent)}</dd>
         <dt>创建</dt>
         <dd>{when(run.createdAt)}</dd>
         <dt>领取</dt>
